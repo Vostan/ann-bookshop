@@ -1,0 +1,19 @@
+{
+  "typescript": {
+    "command": "typescript-language-server",
+    "args": ["--stdio"],
+    "extensionToLanguage": {
+      ".ts": "typescript",
+      ".tsx": "typescript",
+      ".js": "javascript",
+      ".jsx": "javascript",
+      ".mts": "typescript",
+      ".mjs": "javascript"
+    },
+    "settings": {
+      "typescript": {
+        "tsdk": "./node_modules/typescript/lib"
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mongosh --eval \"db.runCommand\\({ping:1}\\)\" --quiet)",
+      "Bash(mongod --version)",
+      "Bash(curl -s --max-time 2 http://127.0.0.1:27017)",
+      "Bash(npm run:*)",
+      "mcp__chrome-devtools__navigate_page",
+      "mcp__chrome-devtools__take_screenshot",
+      "mcp__chrome-devtools__evaluate_script",
+      "Bash(find '/Users/vostan/Downloads/annas project/memorybook/node_modules/@payloadcms' -name *.css -not -path */node_modules/*)",
+      "Bash(find '/Users/vostan/Downloads/annas project/memorybook/node_modules/@payloadcms' -name *.css -maxdepth 5)",
+      "Bash(grep -r \"styles.css\\\\|import.*css\" '/Users/vostan/Downloads/annas project/memorybook/node_modules/@payloadcms/next/dist/' --include=*.js -l)",
+      "Bash(grep -r styles '/Users/vostan/Downloads/annas project/memorybook/node_modules/@payloadcms/next/dist/layouts/' --include=*.js)",
+      "Bash(grep -r \"styles.css\\\\|import.*\\\\.css\\\\|require.*\\\\.css\" '/Users/vostan/Downloads/annas project/memorybook/node_modules/@payloadcms/ui/dist/' --include=*.js)",
+      "Bash(grep -r styles.css '/Users/vostan/Downloads/annas project/memorybook/node_modules/@payloadcms/' --include=*.js -l)",
+      "Bash(cd /Users/vostan/Downloads/annas project/memorybook/src/app/\\\\\\(payload\\\\\\))",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(json.dumps\\(d.get\\(''''scripts'''',{}\\), indent=2\\)\\)\")",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3000/api/templates?limit=1)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" \"http://localhost:3000/api/templates?limit=1\")",
+      "Bash(mongosh --eval \"db.adminCommand\\(''''ping''''\\)\" mongodb://127.0.0.1:27017/memorybook)",
+      "Bash(docker ps:*)",
+      "Bash(npx tsx:*)",
+      "Bash(npm install:*)",
+      "Bash(npx tsc:*)"
+    ]
+  }
+}
