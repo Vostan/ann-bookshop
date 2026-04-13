@@ -80,3 +80,38 @@ export function createEmptyPage(pageNumber: number): PageData {
 export function getSlotCount(layout: PageData['layout']): number {
   return LAYOUT_OPTIONS.find((l) => l.id === layout)?.slots ?? 1
 }
+
+/**
+ * Convert a template's pre-authored layout entry (from the Templates collection
+ * `layouts` array field) into a fresh PageData usable by the editor. Photos are
+ * left empty — admins only define the structure/copy, end users fill the slots.
+ */
+export function templateLayoutToPage(
+  entry: Record<string, unknown>,
+  index: number,
+): PageData {
+  const layoutId = (entry.layout as PageData['layout']) || 'two-col'
+  const rawText = Array.isArray(entry.textElements)
+    ? (entry.textElements as Record<string, unknown>[])
+    : []
+  return {
+    id: crypto.randomUUID(),
+    title: (entry.title as string) || `Page ${index + 1}`,
+    subtitle: (entry.subtitle as string) || '',
+    layout: layoutId,
+    backgroundColor: (entry.backgroundColor as string) || '#FDF8F0',
+    fontFamily: (entry.fontFamily as string) || 'Playfair Display',
+    photos: [],
+    textElements: rawText.map((el) => ({
+      id: crypto.randomUUID(),
+      type: (el.type as TextElement['type']) || 'body',
+      content: (el.content as string) || '',
+      fontFamily: (el.fontFamily as string) || 'Playfair Display',
+      fontWeight: (el.fontWeight as TextElement['fontWeight']) || 'normal',
+      fontStyle: (el.fontStyle as TextElement['fontStyle']) || 'normal',
+      textDecoration:
+        (el.textDecoration as TextElement['textDecoration']) || 'none',
+      color: (el.color as string) || '#2D2D2D',
+    })),
+  }
+}

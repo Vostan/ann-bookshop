@@ -107,10 +107,175 @@ export const Templates: CollectionConfig = {
     },
     {
       name: 'layouts',
-      type: 'json',
+      type: 'array',
+      label: 'Template Pages',
       admin: {
-        description: 'JSON array of page layout definitions for this template',
+        description:
+          'Pre-create the pages that ship with this template. Each entry becomes one page in the photobook editor.',
+        initCollapsed: true,
       },
+      labels: {
+        singular: 'Page',
+        plural: 'Pages',
+      },
+      fields: [
+        {
+          type: 'row',
+          fields: [
+            {
+              name: 'title',
+              type: 'text',
+              admin: { width: '50%' },
+            },
+            {
+              name: 'subtitle',
+              type: 'text',
+              admin: { width: '50%' },
+            },
+          ],
+        },
+        {
+          type: 'row',
+          fields: [
+            {
+              name: 'layout',
+              type: 'select',
+              required: true,
+              defaultValue: 'two-col',
+              admin: {
+                width: '33%',
+                description: 'Photo arrangement on the page',
+              },
+              options: [
+                { label: 'Single Photo (1 slot)', value: 'single' },
+                { label: 'Two Column (2 slots)', value: 'two-col' },
+                { label: 'Three Grid (3 slots)', value: 'three-grid' },
+                { label: 'Collage (4 slots)', value: 'collage' },
+              ],
+            },
+            {
+              name: 'backgroundColor',
+              type: 'select',
+              defaultValue: '#FDF8F0',
+              admin: { width: '33%' },
+              options: [
+                { label: 'Cream (#FDF8F0)', value: '#FDF8F0' },
+                { label: 'Gold (#C8A45C)', value: '#C8A45C' },
+                { label: 'Sage (#8B9E82)', value: '#8B9E82' },
+                { label: 'Charcoal (#2D2D2D)', value: '#2D2D2D' },
+                { label: 'Sand (#E8D5A3)', value: '#E8D5A3' },
+                { label: 'Rose (#B76E79)', value: '#B76E79' },
+                { label: 'Blue (#6B8AC4)', value: '#6B8AC4' },
+              ],
+            },
+            {
+              name: 'fontFamily',
+              type: 'select',
+              defaultValue: 'Playfair Display',
+              admin: { width: '34%' },
+              options: [
+                { label: 'Playfair Display', value: 'Playfair Display' },
+                { label: 'Inter', value: 'Inter' },
+                { label: 'Georgia', value: 'Georgia' },
+                { label: 'Lora', value: 'Lora' },
+              ],
+            },
+          ],
+        },
+        {
+          name: 'textElements',
+          type: 'array',
+          label: 'Text Elements',
+          admin: {
+            description: 'Optional pre-filled headings, body copy, or captions for this page.',
+            initCollapsed: true,
+          },
+          labels: {
+            singular: 'Text Element',
+            plural: 'Text Elements',
+          },
+          fields: [
+            {
+              type: 'row',
+              fields: [
+                {
+                  name: 'type',
+                  type: 'select',
+                  required: true,
+                  defaultValue: 'body',
+                  admin: { width: '33%' },
+                  options: [
+                    { label: 'Heading', value: 'heading' },
+                    { label: 'Body', value: 'body' },
+                    { label: 'Caption', value: 'caption' },
+                  ],
+                },
+                {
+                  name: 'fontFamily',
+                  type: 'select',
+                  defaultValue: 'Playfair Display',
+                  admin: { width: '34%' },
+                  options: [
+                    { label: 'Playfair Display', value: 'Playfair Display' },
+                    { label: 'Inter', value: 'Inter' },
+                    { label: 'Georgia', value: 'Georgia' },
+                    { label: 'Lora', value: 'Lora' },
+                  ],
+                },
+                {
+                  name: 'color',
+                  type: 'text',
+                  defaultValue: '#2D2D2D',
+                  admin: {
+                    width: '33%',
+                    description: 'Hex color, e.g. #2D2D2D',
+                  },
+                },
+              ],
+            },
+            {
+              name: 'content',
+              type: 'textarea',
+              required: true,
+            },
+            {
+              type: 'row',
+              fields: [
+                {
+                  name: 'fontWeight',
+                  type: 'select',
+                  defaultValue: 'normal',
+                  admin: { width: '33%' },
+                  options: [
+                    { label: 'Normal', value: 'normal' },
+                    { label: 'Bold', value: 'bold' },
+                  ],
+                },
+                {
+                  name: 'fontStyle',
+                  type: 'select',
+                  defaultValue: 'normal',
+                  admin: { width: '33%' },
+                  options: [
+                    { label: 'Normal', value: 'normal' },
+                    { label: 'Italic', value: 'italic' },
+                  ],
+                },
+                {
+                  name: 'textDecoration',
+                  type: 'select',
+                  defaultValue: 'none',
+                  admin: { width: '34%' },
+                  options: [
+                    { label: 'None', value: 'none' },
+                    { label: 'Underline', value: 'underline' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
     },
     {
       name: 'featured',

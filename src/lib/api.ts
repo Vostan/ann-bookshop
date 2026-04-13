@@ -1,4 +1,4 @@
-import type { Project, Template, Media } from '@/payload-types'
+import type { Project, Template, Media, Order, SiteSetting } from '@/payload-types'
 
 const API_BASE = '/api'
 
@@ -84,4 +84,52 @@ export async function uploadMedia(file: File): Promise<Media> {
     method: 'POST',
     body: formData,
   }).then((r) => r.doc)
+}
+
+// --- Orders ---
+
+export async function createOrder(data: {
+  orderNumber: string
+  project: string
+  contactEmail: string
+  guestEmail?: string
+  quantity: number
+  bookDetails: {
+    title: string
+    size: string
+    coverType: string
+    pageCount: number
+    creationPath: string
+  }
+  printData: unknown
+  shippingAddress: {
+    fullName: string
+    addressLine1: string
+    addressLine2?: string
+    city: string
+    state: string
+    zipCode: string
+    country: string
+    phone?: string
+  }
+  shippingMethod: 'standard' | 'express'
+  pricing: {
+    subtotal: number
+    shipping: number
+    discount: number
+    tax: number
+    total: number
+  }
+  customerNotes?: string
+}): Promise<Order> {
+  return apiFetch<{ doc: Order }>(`${API_BASE}/orders`, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  }).then((r) => r.doc)
+}
+
+// --- Site Settings ---
+
+export async function fetchSiteSettings(): Promise<SiteSetting> {
+  return apiFetch<SiteSetting>(`${API_BASE}/globals/site-settings`)
 }

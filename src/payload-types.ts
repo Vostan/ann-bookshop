@@ -202,16 +202,38 @@ export interface Template {
   pageCount?: number | null;
   theme?: ('wedding' | 'travel' | 'minimalist' | 'baby-kids' | 'family' | 'celebration' | 'nature' | 'vintage') | null;
   /**
-   * JSON array of page layout definitions for this template
+   * Pre-create the pages that ship with this template. Each entry becomes one page in the photobook editor.
    */
   layouts?:
     | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
+        title?: string | null;
+        subtitle?: string | null;
+        /**
+         * Photo arrangement on the page
+         */
+        layout: 'single' | 'two-col' | 'three-grid' | 'collage';
+        backgroundColor?: ('#FDF8F0' | '#C8A45C' | '#8B9E82' | '#2D2D2D' | '#E8D5A3' | '#B76E79' | '#6B8AC4') | null;
+        fontFamily?: ('Playfair Display' | 'Inter' | 'Georgia' | 'Lora') | null;
+        /**
+         * Optional pre-filled headings, body copy, or captions for this page.
+         */
+        textElements?:
+          | {
+              type: 'heading' | 'body' | 'caption';
+              fontFamily?: ('Playfair Display' | 'Inter' | 'Georgia' | 'Lora') | null;
+              /**
+               * Hex color, e.g. #2D2D2D
+               */
+              color?: string | null;
+              content: string;
+              fontWeight?: ('normal' | 'bold') | null;
+              fontStyle?: ('normal' | 'italic') | null;
+              textDecoration?: ('none' | 'underline') | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
     | null;
   featured?: boolean | null;
   status?: ('draft' | 'published' | 'archived') | null;
@@ -345,15 +367,31 @@ export interface Order {
    * Email for guest checkouts
    */
   guestEmail?: string | null;
+  /**
+   * Email for order updates and confirmation
+   */
+  contactEmail: string;
   project: string | Project;
   quantity: number;
   bookDetails?: {
     title?: string | null;
-    size?: string | null;
-    coverType?: string | null;
+    size?: ('a4' | 'a5') | null;
+    coverType?: ('softcover' | 'hardcover') | null;
     pageCount?: number | null;
     creationPath?: string | null;
   };
+  /**
+   * Print-ready snapshot (auto-generated). Use the "View Print Preview" button above to see the visual version.
+   */
+  printData?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   shippingAddress: {
     fullName: string;
     addressLine1: string;
@@ -373,11 +411,14 @@ export interface Order {
     total: number;
   };
   promoCode?: string | null;
-  paymentMethod?: ('credit-card' | 'paypal' | 'apple-pay' | 'google-pay') | null;
   /**
-   * Stripe payment intent ID
+   * Special instructions from the customer
    */
-  paymentIntentId?: string | null;
+  customerNotes?: string | null;
+  /**
+   * Internal notes for order processing
+   */
+  adminNotes?: string | null;
   status: 'pending' | 'processing' | 'production' | 'shipped' | 'delivered' | 'cancelled';
   trackingNumber?: string | null;
   estimatedDelivery?: string | null;
@@ -573,7 +614,28 @@ export interface TemplatesSelect<T extends boolean = true> {
   coverTypes?: T;
   pageCount?: T;
   theme?: T;
-  layouts?: T;
+  layouts?:
+    | T
+    | {
+        title?: T;
+        subtitle?: T;
+        layout?: T;
+        backgroundColor?: T;
+        fontFamily?: T;
+        textElements?:
+          | T
+          | {
+              type?: T;
+              fontFamily?: T;
+              color?: T;
+              content?: T;
+              fontWeight?: T;
+              fontStyle?: T;
+              textDecoration?: T;
+              id?: T;
+            };
+        id?: T;
+      };
   featured?: T;
   status?: T;
   popularity?: T;
@@ -624,6 +686,7 @@ export interface OrdersSelect<T extends boolean = true> {
   orderNumber?: T;
   user?: T;
   guestEmail?: T;
+  contactEmail?: T;
   project?: T;
   quantity?: T;
   bookDetails?:
@@ -635,6 +698,7 @@ export interface OrdersSelect<T extends boolean = true> {
         pageCount?: T;
         creationPath?: T;
       };
+  printData?: T;
   shippingAddress?:
     | T
     | {
@@ -658,8 +722,8 @@ export interface OrdersSelect<T extends boolean = true> {
         total?: T;
       };
   promoCode?: T;
-  paymentMethod?: T;
-  paymentIntentId?: T;
+  customerNotes?: T;
+  adminNotes?: T;
   status?: T;
   trackingNumber?: T;
   estimatedDelivery?: T;

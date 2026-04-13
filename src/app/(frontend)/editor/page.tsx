@@ -1,9 +1,8 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
-import NextImage from 'next/image'
 import {
   Upload,
   Type,
@@ -15,14 +14,12 @@ import {
   Eye,
   Save,
   Wand2,
-  Layers,
   ArrowLeft,
   Loader2,
   Trash2,
   X,
   Check,
   AlertCircle,
-  GripVertical,
 } from 'lucide-react'
 import { fetchProject, fetchTemplate, createProject, updateProject, uploadMedia } from '@/lib/api'
 import {
@@ -31,6 +28,7 @@ import {
   FONT_OPTIONS,
   createEmptyPage,
   getSlotCount,
+  templateLayoutToPage,
 } from '@/lib/editor-types'
 import type { PageData, TextElement, PhotoSlot, UploadedPhoto } from '@/lib/editor-types'
 import type { Project, Template, Media } from '@/payload-types'
@@ -38,6 +36,14 @@ import type { Project, Template, Media } from '@/payload-types'
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
 export default function EditorPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading…</div>}>
+      <EditorPageInner />
+    </Suspense>
+  )
+}
+
+function EditorPageInner() {
   const searchParams = useSearchParams()
   const router = useRouter()
 
@@ -55,6 +61,9 @@ export default function EditorPage() {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle')
   const [uploading, setUploading] = useState(false)
   const [dragOver, setDragOver] = useState(false)
+  const [showPreview, setShowPreview] = useState(false)
+  const [previewPage, setPreviewPage] = useState(0)
+  const [draggingPhoto, setDraggingPhoto] = useState<UploadedPhoto | null>(null)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -117,7 +126,15 @@ export default function EditorPage() {
           if (cancelled) return
           setTemplate(tmpl)
 
-          const initialPages = [createEmptyPage(1), createEmptyPage(2)]
+          // Seed pages from the template's pre-authored layouts (admin-defined
+          // in the Templates collection). Fall back to two empty pages when the
+          // template has no layouts authored yet.
+          const authoredLayouts = Array.isArray(tmpl.layouts) ? tmpl.layouts : []
+          const initialPages: PageData[] = authoredLayouts.length
+            ? authoredLayouts.map((entry, i) =>
+                templateLayoutToPage(entry as Record<string, unknown>, i),
+              )
+            : [createEmptyPage(1), createEmptyPage(2)]
           const proj = await createProject({
             title: `${tmpl.name} - Untitled`,
             template: tmpl.id,
@@ -125,7 +142,7 @@ export default function EditorPage() {
             bookSize: 'a4',
             coverType: 'softcover',
             pages: initialPages,
-            pageCount: 2,
+            pageCount: initialPages.length,
           })
           if (cancelled) return
           setProject(proj)
@@ -461,11 +478,46 @@ export default function EditorPage() {
     return null
   }
 
+  // --- Handle drop on a specific canvas slot ---
+  const handleSlotDrop = useCallback(
+    (e: React.DragEvent, slotIndex: number) => {
+      e.preventDefault()
+      e.stopPropagation()
+      const photoJson = e.dataTransfer.getData('application/json')
+      if (!photoJson) return
+      try {
+        const photo: UploadedPhoto = JSON.parse(photoJson)
+        const newSlot: PhotoSlot = {
+          id: photo.id,
+          mediaId: photo.mediaId,
+          url: photo.url,
+          thumbnailUrl: photo.thumbnailUrl,
+          alt: photo.filename,
+        }
+        const maxSlots = getSlotCount(currentPage.layout)
+        const newPhotos = [...currentPage.photos]
+        // Pad array to slotIndex if needed
+        while (newPhotos.length < Math.min(slotIndex + 1, maxSlots)) {
+          newPhotos.push({ id: '', mediaId: null, url: null, thumbnailUrl: null, alt: '' })
+        }
+        newPhotos[slotIndex] = newSlot
+        updateCurrentPage({ photos: newPhotos })
+      } catch { /* ignore bad data */ }
+      setDraggingPhoto(null)
+    },
+    [currentPage, updateCurrentPage],
+  )
+
   // --- Render photo slot on canvas ---
   const renderPhotoSlot = (slot: PhotoSlot | undefined, index: number) => {
     if (slot?.url) {
       return (
-        <div key={index} className="relative group rounded-lg overflow-hidden h-full">
+        <div
+          key={index}
+          className="relative group rounded-lg overflow-hidden h-full"
+          onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' }}
+          onDrop={(e) => handleSlotDrop(e, index)}
+        >
           <img
             src={slot.url}
             alt={slot.alt}
@@ -483,16 +535,21 @@ export default function EditorPage() {
     return (
       <div
         key={index}
-        className="bg-gradient-to-br from-gold-light/20 to-cream rounded-lg flex flex-col items-center justify-center gap-1 cursor-pointer hover:from-gold-light/30 transition-colors h-full"
+        className={`bg-gradient-to-br from-gold-light/20 to-cream rounded-lg flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors h-full ${
+          draggingPhoto ? 'ring-2 ring-dashed ring-gold/40 from-gold-light/30' : 'hover:from-gold-light/30'
+        }`}
         onClick={() => {
-          // Place the first unplaced photo
           const placedIds = new Set(currentPage.photos.map((p) => p.id))
           const unplaced = uploadedPhotos.find((p) => !placedIds.has(p.id))
           if (unplaced) placePhotoOnPage(unplaced)
         }}
+        onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' }}
+        onDrop={(e) => handleSlotDrop(e, index)}
       >
         <ImageIcon className="w-8 h-8 text-gold/20" />
-        <span className="text-[10px] text-gold/40">Click or drag photo</span>
+        <span className="text-[10px] text-gold/40">
+          {draggingPhoto ? 'Drop here' : 'Click or drag photo'}
+        </span>
       </div>
     )
   }
@@ -504,7 +561,7 @@ export default function EditorPage() {
 
     return (
       <div
-        className="bg-white rounded-lg shadow-xl w-full max-w-2xl aspect-[3/4] p-8 md:p-12 flex flex-col"
+        className="bg-white rounded-lg shadow-xl h-full max-w-full aspect-[3/4] p-4 md:p-6 flex flex-col"
         style={{ backgroundColor: currentPage.backgroundColor, fontFamily: currentPage.fontFamily }}
       >
         {/* Page title */}
@@ -525,20 +582,20 @@ export default function EditorPage() {
 
         {/* Photo grid based on layout */}
         <div
-          className={`flex-1 gap-3 ${
+          className={`flex-1 min-h-0 gap-3 overflow-hidden ${
             currentPage.layout === 'single'
               ? 'flex'
               : currentPage.layout === 'two-col'
                 ? 'grid grid-cols-2'
                 : currentPage.layout === 'three-grid'
-                  ? 'grid grid-cols-2 grid-rows-2'
+                  ? 'grid grid-cols-2 grid-rows-[1fr_1fr]'
                   : 'grid grid-cols-2 grid-rows-2'
           }`}
         >
           {photoSlots.map((slot, i) => {
             const isThreeGridSpan = currentPage.layout === 'three-grid' && i === 2
             return (
-              <div key={i} className={isThreeGridSpan ? 'col-span-2' : ''}>
+              <div key={i} className={`min-h-0 overflow-hidden ${isThreeGridSpan ? 'col-span-2' : ''}`}>
                 {renderPhotoSlot(slot, i)}
               </div>
             )
@@ -635,7 +692,10 @@ export default function EditorPage() {
           {template?.name || project?.title || 'Untitled'}
         </h2>
         <div className="flex items-center gap-3">
-          <button className="border border-cream-dark text-charcoal px-4 py-1.5 rounded-full text-sm font-medium hover:border-gold hover:text-gold transition-colors inline-flex items-center gap-2">
+          <button
+            onClick={() => { setPreviewPage(currentPageIndex); setShowPreview(true) }}
+            className="border border-cream-dark text-charcoal px-4 py-1.5 rounded-full text-sm font-medium hover:border-gold hover:text-gold transition-colors inline-flex items-center gap-2"
+          >
             <Eye className="w-4 h-4" />
             Preview
           </button>
@@ -735,9 +795,16 @@ export default function EditorPage() {
                       {uploadedPhotos.map((photo) => (
                         <div
                           key={photo.id}
-                          className="aspect-square rounded-lg cursor-pointer hover:ring-2 hover:ring-gold transition-all relative group overflow-hidden"
+                          draggable
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData('application/json', JSON.stringify(photo))
+                            e.dataTransfer.effectAllowed = 'copy'
+                            setDraggingPhoto(photo)
+                          }}
+                          onDragEnd={() => setDraggingPhoto(null)}
+                          className="aspect-square rounded-lg cursor-grab hover:ring-2 hover:ring-gold transition-all relative group overflow-hidden active:cursor-grabbing"
                           onClick={() => placePhotoOnPage(photo)}
-                          title={`Click to place "${photo.filename}" on page`}
+                          title={`Click to place or drag "${photo.filename}" onto a page slot`}
                         >
                           <img
                             src={photo.thumbnailUrl || photo.url}
@@ -804,40 +871,55 @@ export default function EditorPage() {
                     {currentPage.textElements.map((el) => (
                       <div
                         key={el.id}
-                        className="flex items-center gap-2 px-3 py-2 border border-cream-dark rounded-lg text-xs"
+                        className="px-3 py-2 border border-cream-dark rounded-lg text-xs space-y-2"
                       >
-                        <span className="flex-1 truncate">{el.content}</span>
-                        <div className="flex gap-1">
-                          <button
-                            onClick={() =>
-                              updateTextElement(el.id, {
-                                fontWeight: el.fontWeight === 'bold' ? 'normal' : 'bold',
-                              })
-                            }
-                            className={`w-6 h-6 rounded flex items-center justify-center text-[10px] font-bold ${
-                              el.fontWeight === 'bold' ? 'bg-gold text-white' : 'border border-cream-dark'
-                            }`}
-                          >
-                            B
-                          </button>
-                          <button
-                            onClick={() =>
-                              updateTextElement(el.id, {
-                                fontStyle: el.fontStyle === 'italic' ? 'normal' : 'italic',
-                              })
-                            }
-                            className={`w-6 h-6 rounded flex items-center justify-center text-[10px] italic ${
-                              el.fontStyle === 'italic' ? 'bg-gold text-white' : 'border border-cream-dark'
-                            }`}
-                          >
-                            I
-                          </button>
-                          <button
-                            onClick={() => removeTextElement(el.id)}
-                            className="w-6 h-6 rounded flex items-center justify-center text-red-400 hover:bg-red-50"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
+                        <div className="flex items-center gap-2">
+                          <span className="flex-1 truncate">{el.content}</span>
+                          <div className="flex gap-1">
+                            <button
+                              onClick={() =>
+                                updateTextElement(el.id, {
+                                  fontWeight: el.fontWeight === 'bold' ? 'normal' : 'bold',
+                                })
+                              }
+                              className={`w-6 h-6 rounded flex items-center justify-center text-[10px] font-bold ${
+                                el.fontWeight === 'bold' ? 'bg-gold text-white' : 'border border-cream-dark'
+                              }`}
+                            >
+                              B
+                            </button>
+                            <button
+                              onClick={() =>
+                                updateTextElement(el.id, {
+                                  fontStyle: el.fontStyle === 'italic' ? 'normal' : 'italic',
+                                })
+                              }
+                              className={`w-6 h-6 rounded flex items-center justify-center text-[10px] italic ${
+                                el.fontStyle === 'italic' ? 'bg-gold text-white' : 'border border-cream-dark'
+                              }`}
+                            >
+                              I
+                            </button>
+                            <button
+                              onClick={() => removeTextElement(el.id)}
+                              className="w-6 h-6 rounded flex items-center justify-center text-red-400 hover:bg-red-50"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] text-charcoal-light shrink-0">Color:</span>
+                          {['#2D2D2D', '#4A4A4A', '#9E9A95', '#C8A45C', '#8B9E82', '#B76E79', '#6B8AC4', '#FDF8F0'].map((c) => (
+                            <button
+                              key={c}
+                              onClick={() => updateTextElement(el.id, { color: c })}
+                              className={`w-4 h-4 rounded-full border shrink-0 transition-all ${
+                                el.color === c ? 'border-gold scale-125' : 'border-cream-dark'
+                              }`}
+                              style={{ backgroundColor: c }}
+                            />
+                          ))}
                         </div>
                       </div>
                     ))}
@@ -848,10 +930,6 @@ export default function EditorPage() {
 
             {activeTab === 'design' && (
               <div className="space-y-4">
-                <button className="w-full border border-cream-dark rounded-lg px-4 py-3 text-sm text-left hover:border-gold transition-colors flex items-center gap-3">
-                  <Layers className="w-5 h-5 text-gold" />
-                  Add Sticker
-                </button>
                 <div>
                   <label className="block text-xs font-medium text-charcoal-light mb-2">
                     Page Background
@@ -899,11 +977,13 @@ export default function EditorPage() {
         </div>
 
         {/* Main Canvas */}
-        <div className="flex-1 flex flex-col items-center justify-center p-8 overflow-auto">
-          {renderCanvas()}
+        <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
+          <div className="flex-1 min-h-0 min-w-0 flex items-center justify-center p-4">
+            {renderCanvas()}
+          </div>
 
           {/* Page Navigation */}
-          <div className="flex items-center gap-3 mt-6">
+          <div className="shrink-0 flex items-center justify-center gap-3 pb-2">
             <button
               onClick={() => setCurrentPageIndex(Math.max(0, currentPageIndex - 1))}
               disabled={currentPageIndex === 0}
@@ -944,10 +1024,97 @@ export default function EditorPage() {
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
-          <p className="text-xs text-charcoal-light mt-2">
+          <p className="shrink-0 text-xs text-charcoal-light text-center pb-2">
             Page {currentPageIndex + 1} of {pages.length}
           </p>
         </div>
+
+        {/* Preview Modal */}
+        {showPreview && (
+          <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-8">
+            <button
+              onClick={() => setShowPreview(false)}
+              className="absolute top-4 right-4 text-white/80 hover:text-white transition-colors"
+            >
+              <X className="w-8 h-8" />
+            </button>
+            <div className="flex flex-col items-center max-h-full">
+              {/* Preview canvas */}
+              <div
+                className="bg-white rounded-lg shadow-2xl w-full max-w-3xl aspect-[3/4] p-10 md:p-14 flex flex-col overflow-hidden"
+                style={{ backgroundColor: pages[previewPage].backgroundColor, fontFamily: pages[previewPage].fontFamily }}
+              >
+                <h2
+                  className="text-3xl md:text-4xl font-bold text-center mb-2 shrink-0"
+                  style={{ fontFamily: pages[previewPage].fontFamily, color: pages[previewPage].backgroundColor === '#2D2D2D' ? '#FDF8F0' : '#2D2D2D' }}
+                >
+                  {pages[previewPage].title}
+                </h2>
+                {pages[previewPage].subtitle && (
+                  <p className="text-sm text-center mb-4 shrink-0" style={{ color: '#9E9A95' }}>
+                    {pages[previewPage].subtitle}
+                  </p>
+                )}
+                <div
+                  className={`flex-1 min-h-0 gap-3 overflow-hidden ${
+                    pages[previewPage].layout === 'single'
+                      ? 'flex'
+                      : pages[previewPage].layout === 'two-col'
+                        ? 'grid grid-cols-2'
+                        : pages[previewPage].layout === 'three-grid'
+                          ? 'grid grid-cols-2 grid-rows-[1fr_1fr]'
+                          : 'grid grid-cols-2 grid-rows-2'
+                  }`}
+                >
+                  {Array.from({ length: getSlotCount(pages[previewPage].layout) }, (_, i) => {
+                    const slot = pages[previewPage].photos[i]
+                    const isSpan = pages[previewPage].layout === 'three-grid' && i === 2
+                    return (
+                      <div key={i} className={`min-h-0 overflow-hidden ${isSpan ? 'col-span-2' : ''}`}>
+                        {slot?.url ? (
+                          <img src={slot.url} alt={slot.alt} className="w-full h-full object-cover rounded-lg" />
+                        ) : (
+                          <div className="w-full h-full bg-gradient-to-br from-gold-light/20 to-cream rounded-lg flex items-center justify-center">
+                            <ImageIcon className="w-10 h-10 text-gold/20" />
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+                {pages[previewPage].textElements.map((el) => (
+                  <div
+                    key={el.id}
+                    className={`mt-3 ${el.type === 'heading' ? 'text-xl font-bold' : el.type === 'caption' ? 'text-sm italic' : 'text-base'}`}
+                    style={{ fontFamily: el.fontFamily, fontWeight: el.fontWeight, fontStyle: el.fontStyle, textDecoration: el.textDecoration, color: el.color, textAlign: 'center' as const }}
+                  >
+                    {el.content}
+                  </div>
+                ))}
+              </div>
+              {/* Preview navigation */}
+              <div className="flex items-center gap-4 mt-6">
+                <button
+                  onClick={() => setPreviewPage(Math.max(0, previewPage - 1))}
+                  disabled={previewPage === 0}
+                  className="w-10 h-10 rounded-full bg-white/20 text-white flex items-center justify-center hover:bg-white/30 disabled:opacity-30 transition-colors"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <span className="text-white text-sm font-medium">
+                  Page {previewPage + 1} of {pages.length}
+                </span>
+                <button
+                  onClick={() => setPreviewPage(Math.min(pages.length - 1, previewPage + 1))}
+                  disabled={previewPage === pages.length - 1}
+                  className="w-10 h-10 rounded-full bg-white/20 text-white flex items-center justify-center hover:bg-white/30 disabled:opacity-30 transition-colors"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Right Sidebar - Properties */}
         <div className="w-72 bg-white border-l border-cream-dark overflow-y-auto p-6">

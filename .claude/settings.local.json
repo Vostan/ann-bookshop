@@ -22,7 +22,11 @@
       "Bash(docker ps:*)",
       "Bash(npx tsx:*)",
       "Bash(npm install:*)",
-      "Bash(npx tsc:*)"
+      "Bash(npx tsc:*)",
+      "Bash(ls:*)",
+      "Bash(npx payload:*)",
+      "Bash(cat src/app/\\\\\\(payload\\\\\\)/admin/importMap.js)",
+      "Bash(cat:*)"
     ]
   }
 }

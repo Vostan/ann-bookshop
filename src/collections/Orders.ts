@@ -4,7 +4,7 @@ export const Orders: CollectionConfig = {
   slug: 'orders',
   admin: {
     useAsTitle: 'orderNumber',
-    defaultColumns: ['orderNumber', 'user', 'status', 'total', 'createdAt'],
+    defaultColumns: ['orderNumber', 'status', 'bookDetails.title', 'quantity', 'pricing.total', 'createdAt'],
   },
   access: {
     read: ({ req: { user } }) => {
@@ -38,6 +38,14 @@ export const Orders: CollectionConfig = {
       },
     },
     {
+      name: 'contactEmail',
+      type: 'email',
+      required: true,
+      admin: {
+        description: 'Email for order updates and confirmation',
+      },
+    },
+    {
       name: 'project',
       type: 'relationship',
       relationTo: 'projects',
@@ -55,11 +63,43 @@ export const Orders: CollectionConfig = {
       type: 'group',
       fields: [
         { name: 'title', type: 'text' },
-        { name: 'size', type: 'text' },
-        { name: 'coverType', type: 'text' },
+        {
+          name: 'size',
+          type: 'select',
+          options: [
+            { label: 'A4 (210 × 297 mm)', value: 'a4' },
+            { label: 'A5 (148 × 210 mm)', value: 'a5' },
+          ],
+        },
+        {
+          name: 'coverType',
+          type: 'select',
+          options: [
+            { label: 'Softcover', value: 'softcover' },
+            { label: 'Hardcover', value: 'hardcover' },
+          ],
+        },
         { name: 'pageCount', type: 'number' },
         { name: 'creationPath', type: 'text' },
       ],
+    },
+    {
+      name: 'printPreview',
+      type: 'ui',
+      admin: {
+        components: {
+          Field: '@/components/admin/OrderPreviewButton#default',
+        },
+      },
+    },
+    {
+      name: 'printData',
+      type: 'json',
+      admin: {
+        description:
+          'Print-ready snapshot (auto-generated). Use the "View Print Preview" button above to see the visual version.',
+        condition: () => false,
+      },
     },
     {
       name: 'shippingAddress',
@@ -100,28 +140,25 @@ export const Orders: CollectionConfig = {
       type: 'text',
     },
     {
-      name: 'paymentMethod',
-      type: 'select',
-      options: [
-        { label: 'Credit Card', value: 'credit-card' },
-        { label: 'PayPal', value: 'paypal' },
-        { label: 'Apple Pay', value: 'apple-pay' },
-        { label: 'Google Pay', value: 'google-pay' },
-      ],
+      name: 'customerNotes',
+      type: 'textarea',
+      admin: {
+        description: 'Special instructions from the customer',
+      },
     },
     {
-      name: 'paymentIntentId',
-      type: 'text',
+      name: 'adminNotes',
+      type: 'textarea',
       admin: {
-        description: 'Stripe payment intent ID',
+        description: 'Internal notes for order processing',
       },
     },
     {
       name: 'status',
       type: 'select',
       options: [
-        { label: 'Pending Payment', value: 'pending' },
-        { label: 'Processing', value: 'processing' },
+        { label: 'Pending Review', value: 'pending' },
+        { label: 'Approved', value: 'processing' },
         { label: 'In Production', value: 'production' },
         { label: 'Shipped', value: 'shipped' },
         { label: 'Delivered', value: 'delivered' },
@@ -129,14 +166,23 @@ export const Orders: CollectionConfig = {
       ],
       defaultValue: 'pending',
       required: true,
+      admin: {
+        position: 'sidebar',
+      },
     },
     {
       name: 'trackingNumber',
       type: 'text',
+      admin: {
+        position: 'sidebar',
+      },
     },
     {
       name: 'estimatedDelivery',
       type: 'date',
+      admin: {
+        position: 'sidebar',
+      },
     },
   ],
 }
